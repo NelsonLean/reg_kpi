@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notification Registration Timeliness KPI | PKD Tawau</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --brand: #40384b;
+    --brand-2: #5a5068;
+    --surface-0: #f4f3f6;
+    --surface-1: #ffffff;
+    --border: #e1dee6;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --muted: #b9b4c0;
+    --accent: #257de0;
+    --good: #0aac23;
+    --good-text: #006c10;
+    --critical: #dc3c3d;
+    --warning: #fbb315;
+    --warning-text: #8a5a00;
+    --grid: #ececec;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; background: var(--surface-0); color: var(--text-primary); font-size: 14px; }
+  header { background: var(--brand); color: #fff; padding: 16px 28px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  header .sub { font-size: 13px; opacity: .8; margin-top: 2px; }
+  header .meta { font-size: 12px; opacity: .85; text-align: right; }
+  main { padding: 20px 28px 40px; max-width: 1400px; margin: 0 auto; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 18px; }
+  .card h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+  .card .desc { margin: 0 0 14px; color: var(--text-secondary); font-size: 13px; }
+  .grid { display: grid; gap: 18px; }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); }
+  .g2 > .card { margin-bottom: 0; }
+
+  /* upload */
+  #drop { border: 2px dashed var(--muted); border-radius: var(--radius); padding: 28px; text-align: center; background: var(--surface-1); cursor: pointer; transition: border-color .15s, background .15s; }
+  #drop.over { border-color: var(--accent); background: #f2f7fd; }
+  #drop strong { font-size: 15px; }
+  #drop p { margin: 6px 0 0; color: var(--text-secondary); font-size: 13px; }
+  #fileInfo { margin-top: 10px; font-size: 13px; color: var(--text-secondary); }
+  #fileInfo.err { color: var(--critical); }
+  .btn { background: var(--brand); color: #fff; border: 0; border-radius: 6px; padding: 7px 14px; font-size: 13px; cursor: pointer; }
+  .btn:hover { background: var(--brand-2); }
+  .btn.ghost { background: transparent; color: var(--brand); border: 1px solid var(--brand); }
+
+  /* controls */
+  .controls { display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: flex-end; }
+  .ctl { display: flex; flex-direction: column; gap: 4px; }
+  .ctl label { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
+  .ctl input, .ctl select { font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: #fff; min-width: 120px; }
+  .ctl input[type=number] { width: 80px; min-width: 0; }
+  details.settings summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--brand); }
+  details.settings textarea { width: 100%; min-height: 150px; font-family: Consolas, monospace; font-size: 12px; border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin-top: 8px; }
+  .hint { font-size: 12px; color: var(--text-secondary); margin-top: 6px; }
+
+  /* tiles */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+  .tile .lbl { font-size: 12px; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  .tile .val { font-size: 30px; font-weight: 650; margin-top: 6px; line-height: 1.1; }
+  .tile .sm { font-size: 12.5px; color: var(--text-secondary); margin-top: 6px; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-top: 8px; }
+  .badge.good { background: #e3f6e6; color: var(--good-text); }
+  .badge.bad { background: #fde8e8; color: #a8282a; }
+  .badge.warn { background: #fff4d6; color: var(--warning-text); }
+
+  /* charts */
+  .chart-box { position: relative; height: 300px; }
+  .chart-box.tall { height: 340px; }
+
+  /* tables */
+  .tbl-wrap { overflow-x: auto; max-height: 520px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+  th { background: #f6f5f8; position: sticky; top: 0; z-index: 1; font-weight: 600; color: #3b3542; }
+  td.num, th.num { text-align: right; }
+  tr:hover td { background: #faf9fb; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+  .pill.overdue { background: #fde8e8; color: #a8282a; }
+  .pill.today { background: #fff4d6; color: var(--warning-text); }
+  .pill.ok { background: #e3f6e6; color: var(--good-text); }
+  .pill.late { background: #e6effb; color: #1757ac; }
+  .row-actions { display: flex; gap: 8px; justify-content: flex-end; margin-bottom: 10px; flex-wrap: wrap; }
+  .empty { color: var(--text-secondary); font-style: italic; padding: 10px 0; }
+  .hidden { display: none !important; }
+  .note { font-size: 12px; color: var(--text-secondary); margin-top: 8px; }
+  footer { text-align: center; color: var(--text-secondary); font-size: 12px; padding: 10px 0 30px; }
+  @media print {
+    header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #uploadCard, .row-actions, details.settings { display: none; }
+    .card, .tile { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="hdrTitle">Registration Timeliness KPI</h1>
+    <div class="sub">Daftar Kes within the KPI limit from Tkh Input Notifikasi · PKD Tawau</div>
+  </div>
+  <div class="meta" id="hdrMeta">No data loaded</div>
+</header>
+
+<main>
+  <!-- Upload -->
+  <div class="card" id="uploadCard">
+    <div id="drop" tabindex="0" role="button" aria-label="Upload CDCIS export">
+      <strong>Drop the CDCIS notification export here, or click to choose a file</strong>
+      <p>.xls, .xlsx or .csv · processed in your browser only, nothing is uploaded to a server</p>
+      <input type="file" id="file" accept=".xls,.xlsx,.csv" class="hidden">
+    </div>
+    <div id="fileInfo"></div>
+  </div>
+
+  <div id="dash" class="hidden">
+    <!-- Controls -->
+    <div class="card">
+      <div class="controls">
+        <div class="ctl"><label for="fDis">Disease</label><select id="fDis"></select></div>
+        <div class="ctl"><label for="fFrom">Input date from</label><input type="date" id="fFrom"></div>
+        <div class="ctl"><label for="fTo">Input date to</label><input type="date" id="fTo"></div>
+        <div class="ctl"><label for="fFac">Facility type</label><select id="fFac"><option value="">All</option></select></div>
+        <div class="ctl"><label for="cLimit">KPI limit (days)</label><input type="number" id="cLimit" min="0" max="30" value="3"></div>
+        <div class="ctl"><label for="cTarget">Target (%)</label><input type="number" id="cTarget" min="0" max="100" value="95"></div>
+        <div class="ctl"><label for="cAsOf">As-of date (open queue)</label><input type="date" id="cAsOf"></div>
+        <div class="ctl"><button class="btn ghost" id="btnReset" type="button">Reset filters</button></div>
+      </div>
+      <details class="settings" style="margin-top:14px">
+        <summary>Public holidays used for weekend/holiday analysis</summary>
+        <textarea id="holText" spellcheck="false"></textarea>
+        <div class="hint">One per line: <code>YYYY-MM-DD Holiday name</code>. Pre-filled with Sabah 2026 public holidays (including replacement days); verify against the official JKNS calendar and add new years as needed. Saved in this browser.</div>
+        <div style="margin-top:8px;display:flex;gap:8px"><button class="btn" id="btnHol" type="button">Apply holidays</button><button class="btn ghost" id="btnHolReset" type="button">Restore default list</button></div>
+      </details>
+    </div>
+
+    <!-- Tiles -->
+    <div class="tiles" id="tiles"></div>
+
+    <!-- Open queue -->
+    <div class="card">
+      <h2>Open notifications: registration deadline</h2>
+      <p class="desc">Notifications not yet registered (Daftar Kes) or discarded (Abai). Deadline = input date + KPI limit. Sorted by deadline.</p>
+      <div id="queue"></div>
+    </div>
+
+    <div class="grid g2">
+      <div class="card">
+        <h2 id="tMonthly">Compliance by month of input</h2>
+        <p class="desc">Share of registered cases within the KPI limit. Dashed line = target.</p>
+        <div class="chart-box"><canvas id="chMonthly" aria-label="Monthly compliance chart" role="img"></canvas></div>
+        <details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px;color:var(--brand)">Show as table</summary><div id="monthlyTbl" style="margin-top:8px"></div></details>
+      </div>
+      <div class="card">
+        <h2 id="tDist">Days from input to Daftar Kes</h2>
+        <p class="desc">Registered cases by number of calendar days. Blue = over the KPI limit.</p>
+        <div class="chart-box"><canvas id="chDist" aria-label="Days to registration chart" role="img"></canvas></div>
+      </div>
+      <div class="card">
+        <h2 id="tSteps">Where the time goes</h2>
+        <p class="desc">Average days per step, on-time vs late cases. Step 2 splits at Mohon Daftar Kes when that column is present in the file.</p>
+        <div class="chart-box"><canvas id="chSteps" aria-label="Average days per step chart" role="img"></canvas></div>
+      </div>
+      <div class="card">
+        <h2 id="tDow">Late rate by day of input</h2>
+        <p class="desc">Share of registered cases over the KPI limit, by weekday of Tkh Input Notifikasi.</p>
+        <div class="chart-box"><canvas id="chDow" aria-label="Late rate by weekday chart" role="img"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <h2>Weekends and public holidays among late cases</h2>
+      <p class="desc">Whether a Saturday, Sunday or listed public holiday fell between the input date and Daftar Kes (both ends counted).</p>
+      <div id="whTbl"></div>
+    </div>
+
+    <div class="card">
+      <h2>Late registrations (over the KPI limit)</h2>
+      <p class="desc">Line list of registered cases that missed the KPI, sorted by input date.</p>
+      <div class="row-actions">
+        <button class="btn ghost" id="btnCsv" type="button">Download CSV</button>
+        <button class="btn" id="btnXlsx" type="button">Download Excel</button>
+      </div>
+      <div id="lateTbl"></div>
+    </div>
+
+    <div class="card" id="disCard">
+      <h2>By disease</h2>
+      <p class="desc">KPI compliance for every disease in the file, within the selected dates and facility type. The KPI limit and target above apply to all diseases; check whether a disease has its own State KPI.</p>
+      <div id="disTbl"></div>
+    </div>
+
+    <div class="card">
+      <h2>Facility type</h2>
+      <p class="desc">Registered cases and late rate by type of notifying facility.</p>
+      <div id="facTbl"></div>
+    </div>
+  </div>
+  <footer>Built for PKD Tawau surveillance · KPI measured in calendar days from Tkh Input Notifikasi to Tkh Daftar</footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- constants ---------- */
+  const DEFAULT_HOLIDAYS = [
+    '2026-01-01 New Year', '2026-02-17 Chinese New Year', '2026-02-18 Chinese New Year (day 2)',
+    '2026-03-20 Hari Raya Aidilfitri (additional)', '2026-03-21 Hari Raya Aidilfitri', '2026-03-22 Hari Raya Aidilfitri (day 2)',
+    '2026-03-23 Hari Raya Aidilfitri (replacement)', '2026-03-30 TYT Birthday', '2026-04-03 Good Friday', '2026-05-01 Labour Day',
+    '2026-05-27 Hari Raya Haji', '2026-05-30 Kaamatan', '2026-05-31 Kaamatan (day 2) / Wesak', '2026-06-01 Agong Birthday',
+    '2026-06-02 Wesak (replacement)', '2026-06-03 Kaamatan (replacement)', '2026-06-17 Awal Muharram', '2026-08-25 Maulidur Rasul',
+    '2026-08-31 Merdeka', '2026-09-16 Malaysia Day', '2026-11-08 Deepavali', '2026-11-09 Deepavali (replacement)', '2026-12-25 Christmas'
+  ].join('\n');
+  const LS_KEY = 'hfmdKpiHolidays_v1';
+  const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const DOW_ORDER = [1, 2, 3, 4, 5, 6, 0];
+  const DOW_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const COL = {
+    muted: '#b9b4c0', accent: '#257de0', accentSoft: '#84b9f3', ref: '#6b6372', grid: '#ececec',
+    text: '#191919', text2: '#666666'
+  };
+
+  /* ---------- state ---------- */
+  const S = { all: [], fileName: '', holidays: new Map(), charts: {}, hasMohon: false, lateRows: [] };
+
+  /* ---------- date helpers (dates as integer day numbers, UTC) ---------- */
+  const DAY = 86400000;
+  const ymdToDay = (y, m, d) => Math.floor(Date.UTC(y, m - 1, d) / DAY);
+  const dayToDate = n => new Date(n * DAY);
+  const fmtISO = n => n == null ? '' : dayToDate(n).toISOString().slice(0, 10);
+  const fmtD = n => { if (n == null) return ''; const d = dayToDate(n); return String(d.getUTCDate()).padStart(2, '0') + ' ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); };
+  const dow = n => ((n % 7) + 7 + 4) % 7; // 1970-01-01 was Thursday
+  const monthKey = n => fmtISO(n).slice(0, 7);
+  const monthLabel = k => MONTHS[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4);
+  const monthShort = k => MONTHS[+k.slice(5, 7) - 1] + " '" + k.slice(2, 4);
+  function todayDay() { const t = new Date(); return ymdToDay(t.getFullYear(), t.getMonth() + 1, t.getDate()); }
+
+  function parseDate(v) {
+    if (v == null || v === '') return null;
+    if (v instanceof Date && !isNaN(v)) return ymdToDay(v.getFullYear(), v.getMonth() + 1, v.getDate());
+    if (typeof v === 'number' && isFinite(v)) {
+      if (v < 1) return null;
+      return Math.floor(v) - 25569; // Excel serial (1900 system) -> days since 1970-01-01
+    }
+    const s = String(v).trim();
+    let m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/); // dd/mm/yyyy
+    if (m) return ymdToDay(+m[3], +m[2], +m[1]);
+    m = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/); // yyyy-mm-dd
+    if (m) return ymdToDay(+m[1], +m[2], +m[3]);
+    m = s.match(/^(\d{1,2})[\s\-]([A-Za-z]{3})[A-Za-z]*[\s\-,]+(\d{4})/); // 12 Jan 2026
+    if (m) { const mi = MONTHS.findIndex(x => x.toLowerCase() === m[2].toLowerCase()); if (mi >= 0) return ymdToDay(+m[3], mi + 1, +m[1]); }
+    return null;
+  }
+
+  /* ---------- holidays ---------- */
+  function loadHolidayText() {
+    let t = null;
+    try { t = localStorage.getItem(LS_KEY); } catch (e) { t = null; }
+    return t || DEFAULT_HOLIDAYS;
+  }
+  function applyHolidayText(t, save) {
+    const map = new Map();
+    t.split(/\r?\n/).forEach(line => {
+      const m = line.trim().match(/^(\d{4}-\d{2}-\d{2})\s*(.*)$/);
+      if (m) { const d = parseDate(m[1]); if (d != null) map.set(d, m[2].trim() || 'Public holiday'); }
+    });
+    S.holidays = map;
+    if (save) { try { localStorage.setItem(LS_KEY, t); } catch (e) { /* storage unavailable */ } }
+  }
+
+  /* ---------- file reading ---------- */
+  const norm = s => String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim();
+  function findCol(headers, candidates) {
+    const H = headers.map(norm);
+    for (const c of candidates) { const i = H.indexOf(norm(c)); if (i >= 0) return i; }
+    for (const c of candidates) { const i = H.findIndex(h => h.includes(norm(c))); if (i >= 0) return i; }
+    return -1;
+  }
+
+  function exactCol(headers, candidates) {
+    const Hn = headers.map(norm);
+    for (const c of candidates) { const i = Hn.indexOf(norm(c)); if (i >= 0) return i; }
+    return -1;
+  }
+
+  function handleFile(file) {
+    const info = document.getElementById('fileInfo');
+    info.className = ''; info.textContent = 'Reading ' + file.name + '…';
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        if (typeof XLSX === 'undefined') throw new Error('The spreadsheet library did not load. Check the internet connection and reload the page.');
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: false, raw: false });
+        let parsed = null;
+        for (const sn of wb.SheetNames) {
+          const aoa = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null, blankrows: false });
+          parsed = parseAoa(aoa);
+          if (parsed) break;
+        }
+        if (!parsed) throw new Error('Could not find the columns "Tkh Input Notifikasi" and "Tkh Daftar" in any sheet. Is this a CDCIS notification export?');
+        S.all = parsed.rows; S.hasMohon = parsed.hasMohon; S.fileName = file.name;
+        info.textContent = `Loaded ${file.name}: ${parsed.rows.length} notifications` + (parsed.hasMohon ? ' (Mohon Daftar Kes column found)' : '') + '.';
+        initFilters();
+        document.getElementById('dash').classList.remove('hidden');
+        render();
+      } catch (err) {
+        info.className = 'err'; info.textContent = 'Could not read the file: ' + err.message;
+      }
+    };
+    reader.onerror = () => { info.className = 'err'; info.textContent = 'Could not read the file.'; };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function parseAoa(aoa) {
+    let hi = -1;
+    for (let i = 0; i < Math.min(aoa.length, 15); i++) {
+      const r = (aoa[i] || []).map(norm);
+      if (r.includes('tkh input notifikasi') || r.includes('notifikasi no')) { hi = i; break; }
+    }
+    if (hi < 0) return null;
+    const H = aoa[hi].map(h => h == null ? '' : String(h));
+    const c = {
+      rowNum: findCol(H, ['Row_Num']),
+      nofNo: findCol(H, ['Notifikasi no', 'No Notifikasi']),
+      status: findCol(H, ['Notifikasi Status']),
+      mjr: findCol(H, ['NofMjrSt']),
+      input: findCol(H, ['Tkh Input Notifikasi']),
+      notif: findCol(H, ['Tkh Notifikasi']),
+      dn: findCol(H, ['Tkh Daftar Notifikasi']),
+      dk: findCol(H, ['Tkh Daftar']),
+      batal: findCol(H, ['Tarikh Batal']),
+      mohon: findCol(H, ['Mohon Daftar Kes', 'Tkh Mohon Daftar Kes', 'Tarikh Mohon Daftar Kes']),
+      fac: findCol(H, ['Kemudahan Kesihatan']),
+      facType: findCol(H, ['Jenis (Kemudahan Kesihatan)']),
+      ptj: findCol(H, ['Pejabat Kesihatan']),
+      dis: exactCol(H, ['Diagnosis', 'Penyakit', 'Nama Penyakit'])
+    };
+    // "Tkh Daftar" must not match "Tkh Daftar Notifikasi"
+    if (c.dk >= 0 && norm(H[c.dk]) !== 'tkh daftar') { const exact = H.map(norm).indexOf('tkh daftar'); c.dk = exact; }
+    if (c.input < 0 || c.dk < 0) return null;
+    const get = (r, i) => i >= 0 ? r[i] : null;
+    const rows = [];
+    for (let i = hi + 1; i < aoa.length; i++) {
+      const r = aoa[i]; if (!r || r.every(v => v == null || v === '')) continue;
+      const input = parseDate(get(r, c.input));
+      if (input == null) continue;
+      const statusTxt = String(get(r, c.status) || '').trim();
+      const mjr = String(get(r, c.mjr) || '').trim().toUpperCase();
+      const dk = parseDate(get(r, c.dk));
+      const batal = parseDate(get(r, c.batal));
+      const sN = norm(statusTxt);
+      let cls;
+      if (dk != null && (sN.includes('daftar kes') || mjr === 'REG' || !statusTxt)) cls = 'reg';
+      else if (sN.includes('abai') || (batal != null && dk == null)) cls = 'abai';
+      else cls = 'open';
+      const facTypeRaw = String(get(r, c.facType) || '').trim();
+      rows.push({
+        rowNum: get(r, c.rowNum), nofNo: get(r, c.nofNo), status: statusTxt || (cls === 'reg' ? 'Daftar Kes' : ''), cls,
+        input, notif: parseDate(get(r, c.notif)), dn: parseDate(get(r, c.dn)), dk, batal,
+        mohon: c.mohon >= 0 ? parseDate(get(r, c.mohon)) : null,
+        fac: String(get(r, c.fac) || '').trim(),
+        facType: facTypeRaw ? titleCase(facTypeRaw) : 'Unknown',
+        ptj: String(get(r, c.ptj) || '').trim(),
+        dis: String(get(r, c.dis) || '').trim().toUpperCase() || 'UNSPECIFIED'
+      });
+    }
+    return { rows, hasMohon: c.mohon >= 0 && rows.some(x => x.mohon != null) };
+  }
+  function titleCase(s) { return s.toLowerCase().replace(/\b\w/g, ch => ch.toUpperCase()); }
+
+  /* ---------- filters ---------- */
+  function initFilters() {
+    const days = S.all.map(r => r.input);
+    const min = Math.min(...days), max = Math.max(...days);
+    const f = document.getElementById('fFrom'), t = document.getElementById('fTo');
+    f.value = fmtISO(min); t.value = fmtISO(max); f.min = t.min = fmtISO(min); f.max = t.max = fmtISO(max);
+    const sel = document.getElementById('fFac');
+    sel.innerHTML = '<option value="">All</option>' + [...new Set(S.all.map(r => r.facType))].sort().map(v => `<option>${esc(v)}</option>`).join('');
+    document.getElementById('cAsOf').value = fmtISO(todayDay());
+    const dsel = document.getElementById('fDis');
+    const dcount = new Map(); S.all.forEach(r => dcount.set(r.dis, (dcount.get(r.dis) || 0) + 1));
+    const dlist = [...dcount.keys()].sort();
+    const prev = dsel.value;
+    dsel.innerHTML = (dlist.length > 1 ? '<option value="">All diseases</option>' : '') + dlist.map(v => `<option value="${esc(v)}">${esc(v)} (${dcount.get(v)})</option>`).join('');
+    dsel.value = dlist.includes(prev) ? prev : (dlist.includes('HFMD') ? 'HFMD' : (dlist.length > 1 ? '' : dlist[0]));
+    document.getElementById('disCard').classList.toggle('hidden', dlist.length < 2);
+    const ptjs = [...new Set(S.all.map(r => r.ptj).filter(Boolean))];
+    document.getElementById('hdrMeta').innerHTML = `${esc(ptjs.join(', ') || 'District')}<br>${esc(S.fileName)} · input dates ${fmtD(min)} to ${fmtD(max)}`;
+  }
+  function filtered() {
+    const from = parseDate(document.getElementById('fFrom').value);
+    const to = parseDate(document.getElementById('fTo').value);
+    const fac = document.getElementById('fFac').value;
+    const dis = document.getElementById('fDis').value;
+    return S.all.filter(r => (from == null || r.input >= from) && (to == null || r.input <= to) && (!fac || r.facType === fac) && (!dis || r.dis === dis));
+  }
+  function cfg() {
+    const limit = Math.max(0, parseInt(document.getElementById('cLimit').value, 10) || 0);
+    const target = Math.min(100, Math.max(0, parseFloat(document.getElementById('cTarget').value) || 0));
+    const asOf = parseDate(document.getElementById('cAsOf').value) ?? todayDay();
+    return { limit, target, asOf };
+  }
+
+  /* ---------- per-case metrics ---------- */
+  function enrich(r, limit) {
+    const o = Object.assign({}, r);
+    o.total = r.dk - r.input;
+    o.s1 = r.dn != null ? r.dn - r.input : null;
+    o.s2 = r.dn != null ? r.dk - r.dn : null;
+    o.s2a = r.mohon != null && r.dn != null ? r.mohon - r.dn : null;
+    o.s2b = r.mohon != null ? r.dk - r.mohon : null;
+    o.late = o.total > limit;
+    let wk = 0; const hols = []; const holDays = [];
+    for (let d = r.input; d <= r.dk; d++) {
+      const w = dow(d); if (w === 0 || w === 6) wk++;
+      if (S.holidays.has(d)) { holDays.push(d); S.holidays.get(d).split('/').forEach(nm => hols.push(nm.replace(/\(.*?\)/g, '').trim())); }
+    }
+    o.wkDays = wk; o.hols = [...new Set(hols)]; o.holDays = holDays;
+    return o;
+  }
+
+  /* ---------- render ---------- */
+  function render() {
+    if (!S.all.length) return;
+    const { limit, target, asOf } = cfg();
+    const rows = filtered();
+    const reg = rows.filter(r => r.cls === 'reg' && r.dk >= r.input).map(r => enrich(r, limit));
+    const late = reg.filter(r => r.late);
+    renderTiles(rows, reg, late, limit, target, asOf);
+    renderQueue(rows, limit, asOf);
+    renderMonthly(reg, target);
+    renderDist(reg, limit);
+    renderSteps(reg);
+    renderDow(reg);
+    renderWh(late);
+    renderLate(late);
+    renderFac(reg);
+    renderDis(limit, target);
+    const dv = document.getElementById('fDis').value;
+    document.getElementById('hdrTitle').textContent = (dv ? dv + ' ' : 'All diseases: ') + 'Registration Timeliness KPI';
+    ['tDist', 'tDow'].forEach(id => {
+      const el = document.getElementById(id);
+      if (id === 'tDist') el.textContent = `Days from input to Daftar Kes (limit ${limit} day${limit === 1 ? '' : 's'})`;
+    });
+  }
+
+  function pct(a, b) { return b ? a / b * 100 : 0; }
+  function f1(x) { return (Math.round(x * 10) / 10).toFixed(1); }
+  function median(arr) { if (!arr.length) return null; const s = [...arr].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+
+  function renderTiles(rows, reg, late, limit, target, asOf) {
+    const n = reg.length, ok = n - late.length, rate = pct(ok, n);
+    const allowed = Math.floor(n * (1 - target / 100) + 1e-9);
+    const met = rate >= target;
+    const open = rows.filter(r => r.cls === 'open');
+    const overdue = open.filter(r => asOf - r.input > limit).length;
+    const dueSoon = open.filter(r => { const d = asOf - r.input; return d <= limit && d >= limit - 1; }).length;
+    const med = median(reg.map(r => r.total));
+    const wkPh = late.filter(r => r.wkDays > 0 || r.hols.length).length;
+    const tiles = [
+      { lbl: 'KPI compliance', val: n ? f1(rate) + '%' : 'n/a', sm: `${ok} of ${n} registered within ${limit} days`,
+        badge: n ? (met ? `<span class="badge good">&#10003; Target ${target}% met</span>` : `<span class="badge bad">&#10007; Below ${target}% target</span>`) : '' },
+      { lbl: 'Late registrations', val: late.length, sm: `Allowed at ${target}%: ${allowed}` + (late.length > allowed ? ` · ${late.length - allowed} over` : ` · ${allowed - late.length} to spare`) },
+      { lbl: 'Median days to Daftar Kes', val: med == null ? 'n/a' : (Number.isInteger(med) ? med : med.toFixed(1)), sm: `Same day: ${reg.filter(r => r.total === 0).length} · within 1 day: ${reg.filter(r => r.total <= 1).length}` },
+      { lbl: 'Late with weekend / holiday', val: late.length ? f1(pct(wkPh, late.length)) + '%' : 'n/a', sm: `${wkPh} of ${late.length} late cases had a weekend or public holiday in the interval` },
+      { lbl: 'Open notifications', val: open.length, sm: `As of ${fmtD(asOf)}`,
+        badge: overdue ? `<span class="badge bad">&#9888; ${overdue} overdue</span>` : (dueSoon ? `<span class="badge warn">&#9201; ${dueSoon} due within 1 day</span>` : (open.length ? '<span class="badge good">&#10003; None overdue</span>' : '')) },
+      { lbl: 'Discard (Abai)', val: rows.filter(r => r.cls === 'abai').length, sm: `of ${rows.length} notifications in the selected period` }
+    ];
+    document.getElementById('tiles').innerHTML = tiles.map(t => `<div class="tile"><div class="lbl">${t.lbl}</div><div class="val">${t.val}</div><div class="sm">${t.sm}</div>${t.badge || ''}</div>`).join('');
+  }
+
+  function renderQueue(rows, limit, asOf) {
+    const open = rows.filter(r => r.cls === 'open').map(r => ({ ...r, age: asOf - r.input, deadline: r.input + limit })).sort((a, b) => a.deadline - b.deadline);
+    const el = document.getElementById('queue');
+    if (!open.length) { el.innerHTML = '<div class="empty">No open notifications in the selected period.</div>'; return; }
+    el.innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Row_Num</th><th>Notifikasi no</th><th>Status</th><th>Input date</th><th>Day</th><th>Daftar Notifikasi</th>${S.hasMohon ? '<th>Mohon Daftar Kes</th>' : ''}<th>Deadline</th><th class="num">Days since input</th><th>Deadline status</th><th>Facility</th></tr></thead><tbody>` +
+      open.map(r => {
+        const left = r.deadline - asOf;
+        const pill = left < 0 ? `<span class="pill overdue">&#9888; Overdue by ${-left} day${left === -1 ? '' : 's'}</span>` : left === 0 ? '<span class="pill today">&#9201; Due today</span>' : left === 1 ? '<span class="pill today">&#9201; Due tomorrow</span>' : `<span class="pill ok">&#10003; ${left} days left</span>`;
+        return `<tr><td>${esc(r.rowNum)}</td><td>${esc(r.nofNo)}</td><td>${esc(r.status)}</td><td>${fmtD(r.input)}</td><td>${DOW[dow(r.input)]}</td><td>${fmtD(r.dn)}</td>${S.hasMohon ? `<td>${fmtD(r.mohon)}</td>` : ''}<td>${fmtD(r.deadline)} (${DOW[dow(r.deadline)]})</td><td class="num">${r.age}</td><td>${pill}</td><td>${esc(r.fac)}</td></tr>`;
+      }).join('') + '</tbody></table></div>';
+  }
+
+  function baseOpts() {
+    return {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: '#2b2631', titleFont: { weight: '600' }, padding: 10, displayColors: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: COL.text2 } },
+        y: { beginAtZero: true, grid: { color: COL.grid }, border: { display: false }, ticks: { color: COL.text2 } }
+      }
+    };
+  }
+  function mkChart(id, config) {
+    if (S.charts[id]) S.charts[id].destroy();
+    S.charts[id] = new Chart(document.getElementById(id), config);
+  }
+
+  // Draws a dashed horizontal reference line at a y value with a label.
+  const hLinePlugin = {
+    id: 'hLine',
+    afterDatasetsDraw(chart, args, opts) {
+      if (opts.value == null) return;
+      const { ctx, chartArea: a, scales: { y } } = chart; const py = y.getPixelForValue(opts.value);
+      ctx.save(); ctx.strokeStyle = COL.ref; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(a.left, py); ctx.lineTo(a.right, py); ctx.stroke();
+      ctx.setLineDash([]); ctx.fillStyle = COL.text2; ctx.font = '12px Segoe UI, sans-serif'; ctx.textAlign = 'left';
+      const parts = String(opts.label).split('\n');
+      parts.forEach((t, i) => ctx.fillText(t, a.right + 6, py + 4 + (i - (parts.length - 1) / 2) * 14)); ctx.restore();
+    }
+  };
+  // Draws a dashed vertical line between two category bars.
+  const vLinePlugin = {
+    id: 'vLine',
+    afterDatasetsDraw(chart, args, opts) {
+      if (opts.after == null) return;
+      const { ctx, chartArea: a, scales: { x } } = chart;
+      const i = opts.after; if (i + 1 >= x.ticks.length) return;
+      const px = (x.getPixelForValue(i) + x.getPixelForValue(i + 1)) / 2;
+      ctx.save(); ctx.strokeStyle = COL.ref; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(px, a.top); ctx.lineTo(px, a.bottom); ctx.stroke();
+      ctx.setLineDash([]); ctx.fillStyle = COL.text2; ctx.font = '12px Segoe UI, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(opts.label, px + 6, a.top + 12); ctx.restore();
+    }
+  };
+  // Value labels above bars.
+  const barLabelPlugin = {
+    id: 'barLabels',
+    afterDatasetsDraw(chart, args, opts) {
+      if (!opts.enabled) return;
+      const { ctx } = chart; ctx.save(); ctx.fillStyle = COL.text; ctx.font = '600 11.5px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+      const ref = chart.options.plugins.hLine && chart.options.plugins.hLine.value;
+      const lineY = ref != null && chart.scales.y ? chart.scales.y.getPixelForValue(ref) : null;
+      chart.data.datasets.forEach((ds, di) => {
+        if (ds.type === 'line' || ds.noLabels) return;
+        chart.getDatasetMeta(di).data.forEach((bar, i) => {
+          const v = ds.data[i]; if (v == null || v === 0) return;
+          const txt = opts.format ? opts.format(v, i) : v;
+          if (chart.options.indexAxis === 'y') { ctx.textAlign = 'left'; ctx.fillText(txt, bar.x + 6, bar.y + 4); return; }
+          let ty = bar.y - 6; // text baseline above the bar
+          if (lineY != null && ty > lineY - 6 && ty - 11 < lineY + 6) {
+            // label would touch the dashed reference line: move it inside the bar if there is room, else above the line
+            const h = bar.base - bar.y;
+            ty = h >= 26 ? bar.y + 16 : lineY - 7;
+          }
+          ctx.fillText(txt, bar.x, ty);
+        });
+      });
+      ctx.restore();
+    }
+  };
+
+  function renderMonthly(reg, target) {
+    const by = new Map();
+    reg.forEach(r => { const k = monthKey(r.input); const o = by.get(k) || { n: 0, ok: 0 }; o.n++; if (!r.late) o.ok++; by.set(k, o); });
+    const keys = [...by.keys()].sort();
+    const vals = keys.map(k => +pct(by.get(k).ok, by.get(k).n).toFixed(1));
+    const opts = baseOpts();
+    opts.scales.y.max = 100; opts.scales.y.ticks.callback = v => v + '%';
+    opts.plugins.hLine = { value: target, label: `Target\n${target}%` };
+    opts.layout = { padding: { top: 20, right: 64 } };
+    opts.scales.x.ticks.maxRotation = 0; opts.scales.x.ticks.autoSkip = false;
+    opts.plugins.barLabels = { enabled: true, format: v => Math.round(v) + '%' };
+    opts.plugins.tooltip.callbacks = { label: c => { const o = by.get(keys[c.dataIndex]); return `${o.ok} of ${o.n} within limit (${f1(pct(o.ok, o.n))}%)`; } };
+    mkChart('chMonthly', {
+      type: 'bar', data: { labels: keys.map(monthShort), datasets: [{ data: vals, backgroundColor: vals.map(v => v >= target ? COL.muted : COL.accent), borderRadius: 4, maxBarThickness: 46 }] },
+      options: opts, plugins: [hLinePlugin, barLabelPlugin]
+    });
+    const below = vals.filter(v => v < target).length;
+    document.getElementById('tMonthly').textContent = keys.length ? `Compliance by month of input: ${below} of ${keys.length} month${keys.length === 1 ? '' : 's'} below target` : 'Compliance by month of input';
+    document.getElementById('monthlyTbl').innerHTML = `<table><thead><tr><th>Month</th><th class="num">Registered</th><th class="num">Within limit</th><th class="num">Late</th><th class="num">Compliance</th></tr></thead><tbody>` +
+      keys.map(k => { const o = by.get(k); return `<tr><td>${monthLabel(k)}</td><td class="num">${o.n}</td><td class="num">${o.ok}</td><td class="num">${o.n - o.ok}</td><td class="num">${f1(pct(o.ok, o.n))}%</td></tr>`; }).join('') + '</tbody></table>';
+  }
+
+  function renderDist(reg, limit) {
+    const max = Math.max(limit + 1, ...reg.map(r => r.total), 0);
+    const counts = Array.from({ length: max + 1 }, (_, i) => reg.filter(r => r.total === i).length);
+    const labels = counts.map((_, i) => String(i));
+    const n = reg.length;
+    const opts = baseOpts();
+    opts.plugins.vLine = { after: limit, label: `KPI limit: ${limit} days` };
+    opts.scales.x.title = { display: true, text: 'Days from input to Daftar Kes (0 = same day)', color: COL.text2 };
+    opts.plugins.barLabels = { enabled: true };
+    opts.layout = { padding: { top: 20 } };
+    opts.plugins.tooltip.callbacks = { title: c => c[0].dataIndex === 0 ? 'Same day' : `${c[0].dataIndex} day${c[0].dataIndex === 1 ? '' : 's'}`, label: c => `${counts[c.dataIndex]} cases (${f1(pct(counts[c.dataIndex], n))}%)` };
+    mkChart('chDist', {
+      type: 'bar', data: { labels, datasets: [{ data: counts, backgroundColor: counts.map((_, i) => i > limit ? COL.accent : COL.muted), borderRadius: 4, maxBarThickness: 46 }] },
+      options: opts, plugins: [vLinePlugin, barLabelPlugin]
+    });
+  }
+
+  function renderSteps(reg) {
+    const groups = [{ k: 'On time', rows: reg.filter(r => !r.late) }, { k: 'Late', rows: reg.filter(r => r.late) }];
+    const avg = (rows, f) => { const v = rows.map(f).filter(x => x != null); return v.length ? +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2) : 0; };
+    let datasets;
+    if (S.hasMohon) {
+      // Mohon dates may exist for only some cases (e.g. late cases). Each case contributes its own split;
+      // cases without a Mohon date contribute to a single "step 2, no Mohon date" segment.
+      const part = (g, f) => { const rs = g.rows.filter(r => r.s2 != null); return rs.length ? +(rs.reduce((a, r) => a + f(r), 0) / rs.length).toFixed(2) : 0; };
+      datasets = [
+        { label: 'Input to Daftar Notifikasi', data: groups.map(g => avg(g.rows, r => r.s1)), backgroundColor: COL.muted },
+        { label: 'Daftar Notifikasi to Mohon Daftar Kes', data: groups.map(g => part(g, r => r.s2b != null ? (r.s2a ?? 0) : 0)), backgroundColor: '#ddd9e2' },
+        { label: 'Mohon Daftar Kes to Daftar Kes', data: groups.map(g => part(g, r => r.s2b != null ? r.s2b : 0)), backgroundColor: COL.accent },
+        { label: 'Step 2 (no Mohon date in file)', data: groups.map(g => part(g, r => r.s2b != null ? 0 : r.s2)), backgroundColor: COL.accentSoft }
+      ].filter(d => d.data.some(v => v > 0));
+    } else {
+      datasets = [
+        { label: 'Step 1: input to Daftar Notifikasi', data: groups.map(g => avg(g.rows, r => r.s1)), backgroundColor: COL.muted },
+        { label: 'Step 2: Daftar Notifikasi to Daftar Kes', data: groups.map(g => avg(g.rows, r => r.s2)), backgroundColor: COL.accent }
+      ];
+    }
+    datasets.forEach(d => { d.borderColor = '#fff'; d.borderWidth = { right: 2 }; d.borderSkipped = false; d.maxBarThickness = 44; });
+    const opts = baseOpts();
+    opts.indexAxis = 'y';
+    opts.scales.x.stacked = true; opts.scales.y.stacked = true;
+    opts.scales.x.grid = { color: COL.grid }; opts.scales.y.grid = { display: false };
+    opts.scales.x.title = { display: true, text: 'Average days', color: COL.text2 };
+    opts.plugins.legend = { display: true, position: 'top', align: 'start', labels: { boxWidth: 12, boxHeight: 12, color: COL.text } };
+    opts.plugins.tooltip.displayColors = true;
+    opts.plugins.tooltip.callbacks = { label: c => `${c.dataset.label}: ${c.raw.toFixed(1)} days` };
+    mkChart('chSteps', { type: 'bar', data: { labels: groups.map(g => `${g.k} (n=${g.rows.length})`), datasets }, options: opts });
+  }
+
+  function renderDow(reg) {
+    const rows = DOW_ORDER.map(d => { const g = reg.filter(r => dow(r.input) === d); return { d, n: g.length, late: g.filter(r => r.late).length }; });
+    const vals = rows.map(r => +pct(r.late, r.n).toFixed(1));
+    const overall = pct(reg.filter(r => r.late).length, reg.length);
+    const peak = Math.max(...vals);
+    const opts = baseOpts();
+    opts.scales.y.ticks.callback = v => v + '%';
+    opts.scales.y.suggestedMax = Math.max(10, Math.ceil((peak + 8) / 10) * 10);
+    opts.plugins.hLine = { value: +overall.toFixed(1), label: `All days\n${f1(overall)}%` };
+    opts.layout = { padding: { top: 20, right: 64 } };
+    opts.scales.x.ticks.maxRotation = 0;
+    opts.plugins.barLabels = { enabled: true, format: (v, i) => `${Math.round(v)}% (${rows[i].late}/${rows[i].n})` };
+    opts.plugins.tooltip.callbacks = { label: c => `${rows[c.dataIndex].late} of ${rows[c.dataIndex].n} late (${f1(vals[c.dataIndex])}%)` };
+    mkChart('chDow', {
+      type: 'bar', data: { labels: DOW_ORDER.map(d => DOW_FULL[d]), datasets: [{ data: vals, backgroundColor: vals.map(v => v === peak && v > 0 ? COL.accent : COL.muted), borderRadius: 4, maxBarThickness: 46 }] },
+      options: opts, plugins: [hLinePlugin, barLabelPlugin]
+    });
+    const top = rows[vals.indexOf(peak)];
+    document.getElementById('tDow').textContent = reg.length && peak > 0 ? `Late rate by day of input: highest on ${DOW_FULL[top.d]} (${Math.round(peak)}%)` : 'Late rate by day of input';
+  }
+
+  function renderWh(late) {
+    const el = document.getElementById('whTbl');
+    if (!late.length) { el.innerHTML = '<div class="empty">No late registrations in the selected period.</div>'; return; }
+    const maxT = Math.max(...late.map(r => r.total));
+    const buckets = [];
+    const minT = Math.min(...late.map(r => r.total));
+    for (let t = minT; t <= Math.min(maxT, minT + 2); t++) buckets.push({ lbl: `${t} days`, test: r => r.total === t });
+    if (maxT > minT + 2) buckets.push({ lbl: `${minT + 3}${maxT > minT + 3 ? ' to ' + maxT : ''} days`, test: r => r.total >= minT + 3 });
+    const cat = r => (r.wkDays > 0 && r.hols.length) ? 'both' : r.wkDays > 0 ? 'wk' : r.hols.length ? 'ph' : 'none';
+    const line = (lbl, rs) => {
+      const c = { wk: 0, both: 0, ph: 0, none: 0 }; rs.forEach(r => c[cat(r)]++);
+      const any = rs.length - c.none;
+      return `<td>${lbl}</td><td class="num">${rs.length}</td><td class="num">${c.wk}</td><td class="num">${c.both}</td><td class="num">${c.ph}</td><td class="num">${c.none}</td><td class="num">${any} (${rs.length ? Math.round(pct(any, rs.length)) : 0}%)</td>`;
+    };
+    el.innerHTML = `<div class="tbl-wrap" style="max-height:none"><table><thead><tr><th>Days to registration</th><th class="num">Late cases</th><th class="num">Weekend only</th><th class="num">Weekend + public holiday</th><th class="num">Public holiday only</th><th class="num">Neither</th><th class="num">Any weekend or holiday</th></tr></thead><tbody>` +
+      buckets.map(b => `<tr>${line(b.lbl, late.filter(b.test))}</tr>`).join('') +
+      `<tr style="font-weight:600">${line('Total', late)}</tr></tbody></table></div>`;
+  }
+
+  function lateRecords(late) {
+    return [...late].sort((a, b) => a.input - b.input || String(a.nofNo).localeCompare(String(b.nofNo))).map((r, i) => {
+      const o = {
+        'No.': i + 1, 'Row_Num': r.rowNum, 'Notifikasi no': r.nofNo, ...(document.getElementById('fDis').value ? {} : { 'Disease': r.dis }),
+        'Input date': fmtD(r.input), 'Day (input)': DOW[dow(r.input)],
+        'Daftar Notifikasi': fmtD(r.dn), 'Day (DN)': r.dn != null ? DOW[dow(r.dn)] : ''
+      };
+      if (S.hasMohon) { o['Mohon Daftar Kes'] = fmtD(r.mohon); o['Day (Mohon)'] = r.mohon != null ? DOW[dow(r.mohon)] : ''; }
+      o['Daftar Kes'] = fmtD(r.dk); o['Day (DK)'] = DOW[dow(r.dk)];
+      o['Total days'] = r.total; o['Step 2 days'] = r.s2 ?? '';
+      if (S.hasMohon) { o['Daftar Notifikasi to Mohon (days)'] = r.s2a ?? ''; o['Mohon to Daftar Kes (days)'] = r.s2b ?? ''; }
+      o['Public holiday'] = r.hols.length ? 'Yes: ' + r.hols.join(', ') + ' (' + holRange(r.holDays) + ')' : 'No';
+      o['Involved weekend'] = r.wkDays > 0 ? 'Yes' : 'No';
+      o['Facility'] = r.fac;
+      return o;
+    });
+  }
+
+  function holRange(days) {
+    const a = dayToDate(days[0]), b = dayToDate(days[days.length - 1]);
+    const d1 = a.getUTCDate(), d2 = b.getUTCDate(), m1 = MONTHS[a.getUTCMonth()], m2 = MONTHS[b.getUTCMonth()];
+    if (days.length === 1) return `${d1} ${m1}`;
+    return m1 === m2 ? `${d1}\u2013${d2} ${m1}` : `${d1} ${m1}\u2013${d2} ${m2}`;
+  }
+
+  function renderLate(late) {
+    S.lateRows = lateRecords(late);
+    const el = document.getElementById('lateTbl');
+    if (!S.lateRows.length) { el.innerHTML = '<div class="empty">No late registrations in the selected period.</div>'; return; }
+    const cols = Object.keys(S.lateRows[0]);
+    const numCols = new Set(['No.', 'Total days', 'Step 2 days', 'Daftar Notifikasi to Mohon (days)', 'Mohon to Daftar Kes (days)']);
+    const hdr = c => c.startsWith('Day (') ? 'Day' : c;
+    el.innerHTML = `<div class="tbl-wrap"><table><thead><tr>${cols.map(c => `<th class="${numCols.has(c) ? 'num' : ''}">${esc(hdr(c))}</th>`).join('')}</tr></thead><tbody>` +
+      S.lateRows.map(r => `<tr>${cols.map(c => `<td class="${numCols.has(c) ? 'num' : ''}">${c === 'Total days' ? `<span class="pill late">${r[c]}</span>` : esc(r[c])}</td>`).join('')}</tr>`).join('') + '</tbody></table></div>';
+  }
+
+  function renderFac(reg) {
+    const by = new Map();
+    reg.forEach(r => { const o = by.get(r.facType) || { n: 0, late: 0 }; o.n++; if (r.late) o.late++; by.set(r.facType, o); });
+    const rows = [...by.entries()].sort((a, b) => b[1].n - a[1].n);
+    const el = document.getElementById('facTbl');
+    if (!rows.length) { el.innerHTML = '<div class="empty">No registered cases in the selected period.</div>'; return; }
+    el.innerHTML = `<table><thead><tr><th>Facility type</th><th class="num">Registered</th><th class="num">Share of registered</th><th class="num">Late</th><th class="num">% late</th></tr></thead><tbody>` +
+      rows.map(([k, o]) => `<tr><td>${esc(k)}</td><td class="num">${o.n}</td><td class="num">${f1(pct(o.n, reg.length))}%</td><td class="num">${o.late}</td><td class="num">${f1(pct(o.late, o.n))}%${o.n < 10 ? ' <span style="color:var(--text-secondary)">(small n)</span>' : ''}</td></tr>`).join('') + '</tbody></table>';
+  }
+
+  function renderDis(limit, target) {
+    const from = parseDate(document.getElementById('fFrom').value), to = parseDate(document.getElementById('fTo').value);
+    const fac = document.getElementById('fFac').value;
+    const rows = S.all.filter(r => (from == null || r.input >= from) && (to == null || r.input <= to) && (!fac || r.facType === fac));
+    const by = new Map();
+    rows.forEach(r => {
+      const o = by.get(r.dis) || { notif: 0, n: 0, late: 0, open: 0 }; o.notif++;
+      if (r.cls === 'reg' && r.dk >= r.input) { o.n++; if (r.dk - r.input > limit) o.late++; }
+      if (r.cls === 'open') o.open++;
+      by.set(r.dis, o);
+    });
+    const list = [...by.entries()].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0]));
+    const sel = document.getElementById('fDis').value;
+    document.getElementById('disTbl').innerHTML = `<div class="tbl-wrap" style="max-height:420px"><table><thead><tr><th>Disease</th><th class="num">Notifications</th><th class="num">Registered</th><th class="num">Late</th><th class="num">Compliance</th><th>Status</th><th class="num">Open</th></tr></thead><tbody>` +
+      list.map(([k, o]) => {
+        const rate = pct(o.n - o.late, o.n);
+        const st = !o.n ? '<span style="color:var(--text-secondary)">No registered cases</span>' : rate >= target ? '<span class="pill ok">&#10003; Met</span>' : '<span class="pill overdue">&#10007; Below target</span>';
+        return `<tr${k === sel ? ' style="font-weight:600"' : ''}><td><a href="#" data-dis="${esc(k)}" style="color:var(--brand)">${esc(k)}</a></td><td class="num">${o.notif}</td><td class="num">${o.n}</td><td class="num">${o.late}</td><td class="num">${o.n ? f1(rate) + '%' : 'n/a'}</td><td>${st}</td><td class="num">${o.open}</td></tr>`;
+      }).join('') + '</tbody></table></div><div class="note">Click a disease to filter the dashboard to it.</div>';
+    document.querySelectorAll('#disTbl a[data-dis]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); document.getElementById('fDis').value = a.dataset.dis; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }));
+  }
+
+  /* ---------- exports ---------- */
+  function stamp() { return fmtISO(todayDay()); }
+  function fileTag() { return (document.getElementById('fDis').value || 'All_diseases').replace(/[^A-Za-z0-9]+/g, '_'); }
+  function downloadCsv() {
+    if (!S.lateRows.length) return;
+    const cols = Object.keys(S.lateRows[0]);
+    const q = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const csv = [cols.map(c => q(c.startsWith('Day (') ? 'Day' : c)).join(',')].concat(S.lateRows.map(r => cols.map(c => q(r[c])).join(','))).join('\r\n');
+    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${fileTag()}_late_registrations_${stamp()}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  }
+  function downloadXlsx() {
+    if (!S.lateRows.length || typeof XLSX === 'undefined') return;
+    const ws = XLSX.utils.json_to_sheet(S.lateRows);
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Late registrations');
+    XLSX.writeFile(wb, `${fileTag()}_late_registrations_${stamp()}.xlsx`);
+  }
+
+  /* ---------- wiring ---------- */
+  const drop = document.getElementById('drop'), fileIn = document.getElementById('file');
+  drop.addEventListener('click', () => fileIn.click());
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileIn.click(); } });
+  fileIn.addEventListener('change', () => { if (fileIn.files[0]) handleFile(fileIn.files[0]); fileIn.value = ''; });
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) handleFile(f); });
+
+  ['fDis', 'fFrom', 'fTo', 'fFac', 'cLimit', 'cTarget', 'cAsOf'].forEach(id => document.getElementById(id).addEventListener('change', render));
+  document.getElementById('btnReset').addEventListener('click', () => { document.getElementById('cLimit').value = 3; document.getElementById('cTarget').value = 95; initFilters(); render(); });
+  document.getElementById('btnCsv').addEventListener('click', downloadCsv);
+  document.getElementById('btnXlsx').addEventListener('click', downloadXlsx);
+  const holText = document.getElementById('holText');
+  holText.value = loadHolidayText(); applyHolidayText(holText.value, false);
+  document.getElementById('btnHol').addEventListener('click', () => { applyHolidayText(holText.value, true); render(); });
+  document.getElementById('btnHolReset').addEventListener('click', () => { holText.value = DEFAULT_HOLIDAYS; applyHolidayText(DEFAULT_HOLIDAYS, true); render(); });
+})();
+</script>
+</body>
+</html>
